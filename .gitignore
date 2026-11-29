@@ -227,6 +227,7 @@ data/processed/*
 
 # Individual bootstrap checkpoints stay local; comparison tables can be shared.
 results/project2_bootstrap/replicates/
+results/project2_feature_b/bootstrap*/replicates/
 
 # Local backups, fitted models, and loan-level/checkpoint arrays stay local.
 local_archive/

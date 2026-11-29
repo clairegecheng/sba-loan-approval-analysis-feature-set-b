@@ -1,54 +1,104 @@
-"""Project 2 Parts 2 and 3(a)-(b): holdout prediction and fixed-spec inference.
-
-The inference specification is intentionally declared as constants below. It was
-chosen from Part 1 development-only findings before the holdout was examined.
-Both samples use identical transformations, reference levels, and columns.
-"""
+"""Project 2 holdout prediction and full Feature Set B inference."""
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
+from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
+import warnings
 
 import joblib
 import numpy as np
 import pandas as pd
+from scipy import sparse
+from scipy.linalg import LinAlgWarning, cho_factor, cho_solve
 from scipy.stats import norm
 from scipy.special import expit
+from sklearn.compose import ColumnTransformer
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
+from threadpoolctl import threadpool_limits
 
-from src import config, evaluate, prepare_data, preprocessing
+from src import config, evaluate, feature_sets, prepare_data, preprocessing
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PART1_DIR = PROJECT_ROOT / "results" / "q6_hist_tuned_final"
 OUTPUT_DIR = PROJECT_ROOT / "results" / "project2_parts_2_3ab"
 PIPELINE_PATH = OUTPUT_DIR / "final_pipeline_reconstructed.joblib"
+FEATURE_B_OUTPUT_DIR = PROJECT_ROOT / "results" / "project2_feature_b"
+INFERENCE_OUTPUT_DIR = FEATURE_B_OUTPUT_DIR / "inference"
 ALPHA = 0.05
+MAX_ITER = 100
+TOL = 1e-10
 
-# Fixed before holdout access. The reference sector is retail trade (44-45).
-# Sectors with fewer than 500 development observations were prospectively
-# pooled to avoid unstable, near-empty indicator estimates.
-COMMON_SECTORS = (
-    "44", "11", "21", "23", "31", "42", "48", "51", "52",
-    "53", "54", "56", "61", "62", "71", "72", "81",
-)
-CATEGORY_LEVELS = {
-    "NewExist": ("existing", "new", "unknown"),
-    "UrbanRural": ("urban", "rural", "unknown"),
-    "guarantee_band": ("0.75", "0.50", "0.85", "0.90", "1.00", "other"),
-    "RevLineCr": ("N", "Y", "unknown"),
-    "LowDoc": ("N", "Y", "unknown"),
-    "naics_sector_group": (*COMMON_SECTORS, "other"),
+# Re-express the Part 1 full one-hot design as an intercept plus contrasts.
+REFERENCE_LEVELS = {
+    "State": "CA",
+    "naics_sector": "44",
+    "NewExist": "existing",
+    "UrbanRural": "urban",
+    "guarantee_band": "0.75",
+    "RevLineCr": "N",
+    "LowDoc": "N",
+    "BankState": "CA",
 }
-REFERENCE_LEVELS = {name: levels[0] for name, levels in CATEGORY_LEVELS.items()}
 FOCUS_TERMS = (
-    "log2_GrAppv", "log2_NoEmp_plus1", "lender_in_state", "is_franchise",
+    "GrAppv", "NoEmp", "CreateJob", "RetainedJob", "lender_in_state", "is_franchise",
     "NewExist_new", "UrbanRural_rural", "guarantee_band_0.50",
     "guarantee_band_0.85", "guarantee_band_0.90", "guarantee_band_1.00",
     "RevLineCr_Y", "RevLineCr_unknown", "LowDoc_Y",
 )
+
+
+@dataclass(frozen=True)
+class InferenceEncoding:
+    """The Part 1 linear Set B encoder fitted once on development loans."""
+
+    preprocessor: ColumnTransformer
+    keep_columns: list[int]
+    terms: list[str]
+    odds_ratio_multipliers: np.ndarray
+
+    @classmethod
+    def fit(cls, development: pd.DataFrame) -> InferenceEncoding:
+        preprocessor = preprocessing.build_preprocessor("B", model_family="linear")
+        predictors, _ = preprocessing.split_xy(development)
+        preprocessor.fit(preprocessing.clean(predictors))
+        names = preprocessor.get_feature_names_out().tolist()
+        references = {f"{name}_{value}" for name, value in REFERENCE_LEVELS.items()}
+        if not references.issubset(names):
+            raise ValueError(f"Development encoding is missing reference levels: {sorted(references - set(names))}")
+        keep = [i for i, name in enumerate(names) if name not in references]
+        terms = ["const", *(names[i] for i in keep)]
+        scales = preprocessor.named_transformers_["lognum"].named_steps["standardscaler"].scale_
+        multipliers = dict(zip(feature_sets.SET_B.log_numeric, np.log(2) / scales, strict=True))
+        return cls(preprocessor, keep, terms, np.array([multipliers.get(term, 1.0) for term in terms]))
+
+    def design(self, frame: pd.DataFrame) -> tuple[sparse.csr_matrix, np.ndarray]:
+        predictors, outcome = preprocessing.split_xy(frame)
+        encoded = self.preprocessor.transform(preprocessing.clean(predictors))
+        intercept = sparse.csr_matrix(np.ones((len(frame), 1)))
+        matrix = sparse.hstack((intercept, encoded[:, self.keep_columns]), format="csr")
+        return matrix, outcome.to_numpy()
+
+    def metadata(self) -> dict:
+        encoder = self.preprocessor.named_transformers_["cat"].named_steps["onehotencoder"]
+        return {
+            "feature_set": "B",
+            "predictors": feature_sets.SET_B.columns,
+            "preprocessing": "Part 1 linear Set B pipeline, fitted on development and frozen",
+            "category_pooling_min_frequency": encoder.min_frequency,
+            "infrequent_categories": {
+                name: [] if levels is None else levels.tolist()
+                for name, levels in zip(feature_sets.SET_B.categorical, encoder.infrequent_categories_, strict=True)
+            },
+            "reference_levels": REFERENCE_LEVELS,
+            "terms": self.terms,
+            "numeric_odds_ratios": "Doubling one plus the raw value, holding other predictors fixed",
+        }
 
 
 def sha256(path: Path) -> str:
@@ -143,59 +193,63 @@ def evaluate_holdout(development: pd.DataFrame, holdout: pd.DataFrame, force_ref
     return result
 
 
-def inference_design(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """Build the predeclared inference design matrix with fixed references."""
-    clean = preprocessing.clean(frame)
-    design = pd.DataFrame(index=clean.index)
-    design["log2_GrAppv"] = np.log2(clean["GrAppv"].clip(lower=0) + 1)
-    no_emp = clean["NoEmp"].fillna(clean["NoEmp"].median())
-    design["log2_NoEmp_plus1"] = np.log2(no_emp.clip(lower=0) + 1)
-    design["lender_in_state"] = clean["lender_in_state"].astype(float)
-    design["is_franchise"] = clean["is_franchise"].astype(float)
-
-    clean["naics_sector_group"] = clean["naics_sector"].where(
-        clean["naics_sector"].isin(COMMON_SECTORS), "other"
+def fit_logistic(
+    design: sparse.csr_matrix | np.ndarray,
+    outcome: np.ndarray,
+    counts: np.ndarray | None = None,
+    start: LogisticRegression | None = None,
+) -> tuple[LogisticRegression, float]:
+    """Fit the unpenalized likelihood with a score check, including bootstrap weights."""
+    model = deepcopy(start) if start is not None else LogisticRegression(
+        C=np.inf, fit_intercept=False, solver="newton-cholesky", warm_start=True,
+        max_iter=MAX_ITER, tol=TOL,
     )
-    for name, levels in CATEGORY_LEVELS.items():
-        values = clean[name].fillna("unknown")
-        if name == "naics_sector_group":
-            values = values.where(values.isin(levels), "other")
-        categorical = pd.Categorical(values, categories=levels)
-        dummies = pd.get_dummies(categorical, prefix=name, dtype=float)
-        dummies.index = design.index
-        reference = f"{name}_{levels[0]}"
-        design = pd.concat([design, dummies.drop(columns=reference)], axis=1)
-    design.insert(0, "const", 1.0)
-    return design.astype(float), frame[config.TARGET].astype(float)
-
-
-def fit_inference(frame: pd.DataFrame, sample: str) -> pd.DataFrame:
-    X, y = inference_design(frame)
-    model = LogisticRegression(
-        penalty=None, fit_intercept=False, solver="lbfgs", max_iter=1_000,
-        tol=1e-10,
-    ).fit(X, y)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ConvergenceWarning)
+        warnings.simplefilter("error", LinAlgWarning)
+        model.fit(design, outcome, sample_weight=counts)
+    if model.n_iter_[0] >= MAX_ITER:
+        raise RuntimeError("Logistic fit reached its iteration limit")
+    np.testing.assert_array_equal(model.classes_, [0, 1])
     coefficients = model.coef_.ravel()
-    probabilities = expit(X.to_numpy() @ coefficients)
+    if not np.isfinite(coefficients).all():
+        raise RuntimeError("Logistic fit returned nonfinite coefficients")
+    residual = expit(design @ coefficients) - outcome
+    weights = np.ones(len(outcome)) if counts is None else counts
+    gradient = design.T @ (weights * residual) / weights.sum()
+    max_gradient = float(np.abs(gradient).max())
+    if max_gradient > 1e-8:
+        raise RuntimeError(f"Logistic score equation did not converge: {max_gradient}")
+    return model, max_gradient
+
+
+def fit_inference(frame: pd.DataFrame, sample: str, encoding: InferenceEncoding) -> pd.DataFrame:
+    X, y = encoding.design(frame)
+    with threadpool_limits(limits=2):
+        model, _ = fit_logistic(X, y)
+    coefficients = model.coef_.ravel()
+    probabilities = expit(X @ coefficients)
     weights = probabilities * (1 - probabilities)
-    information = X.to_numpy().T @ (X.to_numpy() * weights[:, None])
-    std_errors = np.sqrt(np.diag(np.linalg.inv(information)))
+    information = (X.T @ X.multiply(weights[:, None])).toarray()
+    covariance = cho_solve(cho_factor(information), np.eye(information.shape[0]))
+    std_errors = np.sqrt(np.diag(covariance))
     z_scores = coefficients / std_errors
     p_values = 2 * norm.sf(np.abs(z_scores))
     critical = norm.ppf(1 - ALPHA / 2)
     ci_low = coefficients - critical * std_errors
     ci_high = coefficients + critical * std_errors
     table = pd.DataFrame({
-        "term": X.columns,
+        "term": encoding.terms,
         "coefficient": coefficients,
         "std_error": std_errors,
         "p_value": p_values,
         "ci_low": ci_low,
         "ci_high": ci_high,
     })
-    table["odds_ratio"] = np.exp(table["coefficient"])
-    table["or_ci_low"] = np.exp(table["ci_low"])
-    table["or_ci_high"] = np.exp(table["ci_high"])
+    table["odds_ratio_multiplier"] = encoding.odds_ratio_multipliers
+    table["odds_ratio"] = np.exp(table["coefficient"] * table["odds_ratio_multiplier"])
+    table["or_ci_low"] = np.exp(table["ci_low"] * table["odds_ratio_multiplier"])
+    table["or_ci_high"] = np.exp(table["ci_high"] * table["odds_ratio_multiplier"])
     table["significant_0_05"] = table["p_value"] < ALPHA
     table["sample"] = sample
     table["n"] = len(y)
@@ -204,10 +258,11 @@ def fit_inference(frame: pd.DataFrame, sample: str) -> pd.DataFrame:
 
 
 def compare_inference(
-    dev: pd.DataFrame, holdout: pd.DataFrame
+    dev: pd.DataFrame, holdout: pd.DataFrame, encoding: InferenceEncoding | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    dev_table = fit_inference(dev, "development")
-    test_table = fit_inference(holdout, "holdout")
+    encoding = InferenceEncoding.fit(dev) if encoding is None else encoding
+    dev_table = fit_inference(dev, "development", encoding)
+    test_table = fit_inference(holdout, "holdout", encoding)
     all_coefficients = pd.concat([dev_table, test_table], ignore_index=True)
     cols = ["term", "coefficient", "std_error", "p_value", "ci_low", "ci_high",
             "odds_ratio", "or_ci_low", "or_ci_high", "significant_0_05"]
@@ -235,25 +290,29 @@ def compare_inference(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--force-refit-pipeline", action="store_true")
+    parser.add_argument("--inference-only", action="store_true", help="Run 3(a–b) without the Question 2 prediction")
     args = parser.parse_args()
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     development, holdout, metadata = load_samples()
-    prediction = evaluate_holdout(development, holdout, args.force_refit_pipeline)
-    coefficients, comparison, focus = compare_inference(development, holdout)
-    coefficients.to_csv(OUTPUT_DIR / "inference_coefficients.csv", index=False)
-    comparison.to_csv(OUTPUT_DIR / "inference_full_comparison.csv", index=False)
-    focus.to_csv(OUTPUT_DIR / "inference_focus_comparison.csv", index=False)
-    (OUTPUT_DIR / "holdout_metrics.json").write_text(json.dumps(prediction, indent=2))
+    if not args.inference_only:
+        prediction = evaluate_holdout(development, holdout, args.force_refit_pipeline)
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        (OUTPUT_DIR / "holdout_metrics.json").write_text(json.dumps(prediction, indent=2))
+        print(json.dumps(prediction, indent=2))
+
+    encoding = InferenceEncoding.fit(development)
+    coefficients, comparison, focus = compare_inference(development, holdout, encoding)
+    INFERENCE_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    coefficients.to_csv(INFERENCE_OUTPUT_DIR / "inference_coefficients.csv", index=False)
+    comparison.to_csv(INFERENCE_OUTPUT_DIR / "inference_full_comparison.csv", index=False)
+    focus.to_csv(INFERENCE_OUTPUT_DIR / "inference_focus_comparison.csv", index=False)
     metadata.update({
+        **encoding.metadata(),
         "alpha": ALPHA,
         "inference_model": "unpenalized logistic regression",
-        "inference_specification_fixed_before_holdout": True,
-        "reference_levels": REFERENCE_LEVELS,
-        "common_sectors": list(COMMON_SECTORS),
-        "pipeline_source": prediction["pipeline_source"],
+        "n_predictor_coefficients": len(encoding.terms) - 1,
+        "timing": "Exploratory rerun after this holdout was examined in earlier project analyses",
     })
-    (OUTPUT_DIR / "run_metadata.json").write_text(json.dumps(metadata, indent=2))
-    print(json.dumps(prediction, indent=2))
+    (INFERENCE_OUTPUT_DIR / "run_metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     print("\nFocus inference comparison:\n")
     print(focus.to_string(index=False))
 

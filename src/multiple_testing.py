@@ -16,10 +16,10 @@ import pandas as pd
 import scipy
 from scipy.stats import false_discovery_control
 
-from src import config, prepare_data
+from src import config, prediction_inference, prepare_data
 
-REFERENCE_PATH = config.PROJECT_ROOT / "results" / "project2_parts_2_3ab" / "inference_coefficients.csv"
-OUTPUT_DIR = config.PROJECT_ROOT / "results" / "project2_multiple_testing"
+REFERENCE_PATH = prediction_inference.INFERENCE_OUTPUT_DIR / "inference_coefficients.csv"
+OUTPUT_DIR = prediction_inference.FEATURE_B_OUTPUT_DIR / "multiple_testing"
 ALPHA = 0.05
 
 
@@ -55,8 +55,10 @@ def run(output: Path = OUTPUT_DIR, alpha: float = ALPHA) -> None:
     """Save adjustments, decision changes, and provenance without loading loan rows."""
     reference = pd.read_csv(REFERENCE_PATH)
     adjusted = adjust_coefficients(reference, alpha)
-    if len(adjusted) != 34 or not adjusted["converged"].all():
-        raise ValueError("Expected 34 converged development predictor estimates from 3(a)")
+    spec = json.loads(REFERENCE_PATH.with_name("run_metadata.json").read_text())
+    expected = set(spec["terms"]) - {"const"}
+    if spec["feature_set"] != "B" or set(adjusted["term"]) != expected or not adjusted["converged"].all():
+        raise ValueError("Expected all converged Feature Set B development predictor estimates from 3(a)")
     changed = adjusted.loc[
         adjusted.bonferroni_significance_changed | adjusted.bh_significance_changed
     ]

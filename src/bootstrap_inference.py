@@ -1,4 +1,4 @@
-"""Development-only bootstrap intervals for Project 2, Question 3(c).
+"""Development-only Feature Set B bootstrap intervals for Question 3(c).
 
 Reuse the fixed inference formula from `prediction_inference`. Resample whole loans,
 refit the same unpenalized logistic model, and compare percentile intervals with
@@ -12,31 +12,24 @@ refitting, or access to the other split occurs here.
 from __future__ import annotations
 
 import argparse
-from copy import deepcopy
-import hashlib
 import json
 from pathlib import Path
 import platform
 import time
-import warnings
 
 import numpy as np
 import pandas as pd
 import scipy
-from scipy.special import expit
 import sklearn
-from sklearn.exceptions import ConvergenceWarning
-from sklearn.linear_model import LogisticRegression
 from threadpoolctl import threadpool_limits
 
-from src import config, prepare_data, preprocessing, prediction_inference
+from src import config, prepare_data, prediction_inference
+from src.prediction_inference import MAX_ITER, TOL, fit_logistic
 
-OUTPUT_DIR = config.PROJECT_ROOT / "results" / "project2_bootstrap"
-REFERENCE_PATH = prediction_inference.OUTPUT_DIR / "inference_coefficients.csv"
+OUTPUT_DIR = prediction_inference.FEATURE_B_OUTPUT_DIR / "bootstrap"
+REFERENCE_PATH = prediction_inference.INFERENCE_OUTPUT_DIR / "inference_coefficients.csv"
 REPLICATES = 1000
 ALPHA = 0.05
-MAX_ITER = 100
-TOL = 1e-10
 
 
 def bootstrap_counts(n: int, seed: int, replicate: int) -> np.ndarray:
@@ -47,74 +40,6 @@ def bootstrap_counts(n: int, seed: int, replicate: int) -> np.ndarray:
     """
     rng = np.random.default_rng(np.random.SeedSequence([seed, replicate]))
     return np.bincount(rng.integers(0, n, size=n), minlength=n)
-
-
-def weighted_median(values: np.ndarray, counts: np.ndarray) -> float:
-    """Return the median of nonmissing values repeated by integer draw counts.
-
-    Average the two central values when the bootstrap has an even number of
-    nonmissing employee counts, matching pandas' median on duplicated rows.
-    """
-    values, counts = np.asarray(values), np.asarray(counts)
-    if values.shape != counts.shape or (counts < 0).any():
-        raise ValueError("Expected aligned values and nonnegative frequency weights")
-    keep = np.isfinite(values) & (counts > 0)
-    if not keep.any():
-        raise ValueError("No observed values in the bootstrap sample")
-    order = np.argsort(values[keep])
-    ordered = values[keep][order]
-    cumulative = np.cumsum(counts[keep][order])
-    n = int(cumulative[-1])
-    positions = [(n - 1) // 2, n // 2]
-    return float(ordered[np.searchsorted(cumulative, positions, side="right")].mean())
-
-
-def resampled_design(
-    design: np.ndarray, employees: np.ndarray, counts: np.ndarray, employee_column: int,
-) -> np.ndarray:
-    """Repeat learned employee imputation inside a bootstrap when needed.
-
-    Other inference transformations and category references are fixed row-wise
-    rules. With no missing employee values, the design can be reused unchanged.
-    """
-    missing = np.isnan(employees)
-    if not missing.any():
-        return design
-    out = design.copy()
-    out[missing, employee_column] = np.log2(weighted_median(employees, counts) + 1)
-    return out
-
-
-def fit_logistic(
-    design: np.ndarray, outcome: np.ndarray, counts: np.ndarray | None = None,
-    start: LogisticRegression | None = None,
-) -> tuple[LogisticRegression, float]:
-    """Fit the fixed unpenalized likelihood and reject unconverged solutions.
-
-    The design already includes its intercept. A copy of the development MLE
-    supplies a consistent warm start; it is optimized again for each resample.
-    """
-    model = deepcopy(start) if start is not None else LogisticRegression(
-        C=np.inf, fit_intercept=False, solver="newton-cholesky", warm_start=True,
-        max_iter=MAX_ITER, tol=TOL,
-    )
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", ConvergenceWarning)
-        warnings.simplefilter("error", scipy.linalg.LinAlgWarning)
-        model.fit(design, outcome, sample_weight=counts)
-    if model.n_iter_[0] >= MAX_ITER:
-        raise RuntimeError("Logistic fit reached its iteration limit")
-    np.testing.assert_array_equal(model.classes_, [0, 1])
-    coefficients = model.coef_.ravel()
-    if not np.isfinite(coefficients).all():
-        raise RuntimeError("Logistic fit returned nonfinite coefficients")
-    residual = expit(design @ coefficients) - outcome
-    weights = np.ones(len(outcome)) if counts is None else counts
-    gradient = design.T @ (weights * residual) / weights.sum()
-    max_gradient = float(np.abs(gradient).max())
-    if max_gradient > 1e-8:
-        raise RuntimeError(f"Logistic score equation did not converge: {max_gradient}")
-    return model, max_gradient
 
 
 def compare_intervals(reference: pd.DataFrame, draws: np.ndarray) -> pd.DataFrame:
@@ -138,10 +63,11 @@ def compare_intervals(reference: pd.DataFrame, draws: np.ndarray) -> pd.DataFram
     out["standard_excludes_zero"] = (out.standard_ci_low > 0) | (out.standard_ci_high < 0)
     out["bootstrap_excludes_zero"] = (low > 0) | (high < 0)
     out["zero_exclusion_changed"] = out.standard_excludes_zero != out.bootstrap_excludes_zero
-    out["odds_ratio"] = np.exp(out.coefficient)
+    out["odds_ratio_multiplier"] = reference.get("odds_ratio_multiplier", 1.0)
+    out["odds_ratio"] = np.exp(out.coefficient * out.odds_ratio_multiplier)
     for kind in ("standard", "bootstrap"):
         for bound in ("low", "high"):
-            out[f"{kind}_or_ci_{bound}"] = np.exp(out[f"{kind}_ci_{bound}"])
+            out[f"{kind}_or_ci_{bound}"] = np.exp(out[f"{kind}_ci_{bound}"] * out.odds_ratio_multiplier)
     return out
 
 
@@ -171,30 +97,26 @@ def run(output: Path = OUTPUT_DIR, replicates: int = REPLICATES, seed: int = con
     digest = prepare_data.sha256_of(config.DEV_PATH)
     if digest != manifest["output_sha256"][config.DEV_PATH.name]:
         raise ValueError("Development file differs from its saved split manifest")
-    design_frame, outcome_series = prediction_inference.inference_design(development)
-    terms = design_frame.columns.tolist()
-    design = np.ascontiguousarray(design_frame.to_numpy())
-    outcome = outcome_series.to_numpy()
-    employees = preprocessing.clean(development)["NoEmp"].to_numpy()
-    employee_column = terms.index("log2_NoEmp_plus1")
+    encoding = prediction_inference.InferenceEncoding.fit(development)
+    design, outcome = encoding.design(development)
+    terms = encoding.terms
     reference = pd.read_csv(REFERENCE_PATH)
     reference = reference.loc[reference["sample"] == "development"].set_index("term").loc[terms].reset_index()
     if not reference["converged"].all() or not (reference["n"] == len(outcome)).all():
         raise ValueError("Saved development inference reference is incompatible")
 
     source_paths = [Path(__file__).resolve(), config.PROJECT_ROOT / "src/prediction_inference.py",
-                    config.PROJECT_ROOT / "src/preprocessing.py", config.PROJECT_ROOT / "src/config.py"]
+                    config.PROJECT_ROOT / "src/preprocessing.py", config.PROJECT_ROOT / "src/feature_sets.py",
+                    config.PROJECT_ROOT / "src/config.py"]
     specification = {
+        **encoding.metadata(),
         "replicates": replicates, "seed": seed, "threads": threads, "n_development": len(outcome),
-        "n_coefficients": len(terms), "terms": terms, "alpha": ALPHA,
+        "n_coefficients": len(terms), "alpha": ALPHA,
         "method": "Ordinary nonparametric pairs bootstrap of development loans; percentile intervals",
         "sampling": "n draws with replacement per replicate; independent SeedSequence([seed, replicate])",
         "frequency_weight_equivalence": "Integer draw counts equal duplicated-row fits",
         "solver": "newton-cholesky", "unpenalized": True, "tol": TOL, "max_iter": MAX_ITER,
-        "employee_imputation": "Recompute bootstrap median if values are missing",
-        "missing_employee_values": int(np.isnan(employees).sum()),
-        "reference_levels": prediction_inference.REFERENCE_LEVELS,
-        "common_sectors": list(prediction_inference.COMMON_SECTORS),
+        "resampled_encoding": "Keep development-fitted imputation, scales, grouping and contrasts fixed",
         "dev_sha256": digest, "reference_results_sha256": prepare_data.sha256_of(REFERENCE_PATH),
         "source_sha256": {str(p.relative_to(config.PROJECT_ROOT)): prepare_data.sha256_of(p) for p in source_paths},
         "versions": {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__,
@@ -224,9 +146,8 @@ def run(output: Path = OUTPUT_DIR, replicates: int = REPLICATES, seed: int = con
                     raise ValueError("Invalid bootstrap checkpoint")
             else:
                 counts = bootstrap_counts(len(outcome), seed, replicate)
-                X = resampled_design(design, employees, counts, employee_column)
                 start = time.perf_counter()
-                fitted, gradient = fit_logistic(X, outcome, counts, start=point_model)
+                fitted, gradient = fit_logistic(design, outcome, counts, start=point_model)
                 record = {
                     "replicate": replicate, "coefficients": fitted.coef_.ravel().tolist(),
                     "iterations": int(fitted.n_iter_[0]), "max_abs_score": gradient,

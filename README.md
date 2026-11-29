@@ -191,33 +191,53 @@ experiment folders.
 
 ## Project Part 2: holdout prediction and inference
 
-Use the existing saved split and FY 2001–2010 analysis window. Do not rerun
-data preparation or Part 1 tuning to start Part 2. Run from the repository root:
+Use the pinned seed-226 split and FY 2001–2010 analysis window. In a fresh
+checkout, download the original SBA dataset as described above, place it at
+`data/raw/SBAnational.csv`, and regenerate the split with
+`uv run python -m src.prepare_data`. Its `split_ids.csv` SHA-256 should equal
+`18402dc1e0f7fbdd5ab55eb98c55eccfccc0960fa6df153cca7165850a82d992`.
+Run from the repository root:
 
 ```bash
 uv sync --locked
-uv run python -m src.prediction_inference
-uv run python -m src.bootstrap_inference
+uv run python -m src.prediction_inference --inference-only
+uv run python -m src.bootstrap_inference --output results/project2_feature_b/bootstrap_rerun
 uv run python -m src.multiple_testing
 uv run pytest
 ```
 
 | Questions | Script | Saved outputs |
 |---|---|---|
-| 2 and 3(a–b): holdout prediction and separate regression fits | [`src/prediction_inference.py`](src/prediction_inference.py) | `results/project2_parts_2_3ab/` |
-| 3(c): 1,000 development bootstrap refits and confidence intervals | [`src/bootstrap_inference.py`](src/bootstrap_inference.py) | `results/project2_bootstrap/` |
-| 3(d): Bonferroni and Benjamini–Hochberg corrections | [`src/multiple_testing.py`](src/multiple_testing.py) | `results/project2_multiple_testing/` |
+| 3(a–b): separate unpenalized Set B regression fits | [`src/prediction_inference.py`](src/prediction_inference.py) | `results/project2_feature_b/inference/` |
+| 3(c): 1,000 development bootstrap refits and confidence intervals | [`src/bootstrap_inference.py`](src/bootstrap_inference.py) | `results/project2_feature_b/bootstrap/` |
+| 3(d): Bonferroni and Benjamini–Hochberg corrections | [`src/multiple_testing.py`](src/multiple_testing.py) | `results/project2_feature_b/multiple_testing/` |
+
+The regression uses all 14 inputs from Part 1 Feature Set B. It reuses the
+Part 1 linear preprocessing, fitting imputation, log scales, and rare
+category grouping on development loans. Both fits use that same encoding.
+The intercept and one reference per categorical predictor make the
+model identifiable. Numeric odds ratios in the output describe doubling
+one plus the original value, with all other predictors held fixed.
+This is an exploratory rerun on the previously examined holdout.
 
 The bootstrap and multiple-testing scripts require the saved 3(a) regression
-results. They use development data/results only and leave the original fits
-unchanged. Bootstrap checkpoints resume when the run specification matches.
+results and use development data/results only. Bootstrap resamples loans and
+keeps the fitted development encoding fixed. Checkpoints resume when the run
+specification matches. Use the explicit `bootstrap_rerun` destination to
+reproduce the analysis alongside the published bootstrap tables, including
+when the runtime or regenerated point-estimate CSV differs.
 Question 3(e) is a written discussion and requires no additional model fitting.
 
-The prediction script uses the saved Part 1 fitted pipeline when available.
+Omit `--inference-only` to also run Question 2 with the saved Part 1 fitted
+pipeline when available. Question 2 writes to `results/project2_parts_2_3ab/`.
 If its Git-ignored binary is missing, it reconstructs the frozen specification
 on development data without retuning.
 
-Report drafts:
+The [Set B report source](report/project2_feature_set_b.tex) uses the
+[fresh Question 2 scores](results/project2_feature_set_b_prediction.json)
+and the Set B inference tables above.
+
+Upstream report drafts:
 
 - [Questions 2 and 3(a–b)](report/project2_parts_2_3ab.tex).
 - [Questions 3(c–e)](report/project2_part3c.tex).

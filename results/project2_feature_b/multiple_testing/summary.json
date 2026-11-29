@@ -1,0 +1,32 @@
+{
+  "complete": true,
+  "alpha": 0.05,
+  "n_tests": 134,
+  "family": "All non-intercept development-data coefficient tests from Question 3(a)",
+  "bonferroni_raw_p_threshold": 0.00037313432835820896,
+  "unadjusted_rejections": 122,
+  "bonferroni_rejections": 104,
+  "bh_rejections": 122,
+  "no_longer_significant_bonferroni": [
+    "State_AR",
+    "State_DE",
+    "State_TN",
+    "State_UT",
+    "naics_sector_71",
+    "naics_sector_infrequent_sklearn",
+    "NewExist_unknown",
+    "UrbanRural_unknown",
+    "BankState_CT",
+    "BankState_HI",
+    "BankState_ID",
+    "BankState_KY",
+    "BankState_ME",
+    "BankState_ND",
+    "BankState_OK",
+    "BankState_TX",
+    "BankState_UT",
+    "BankState_WA"
+  ],
+  "no_longer_significant_bh": [],
+  "caveat": "These adjustments do not correct earlier model selection or invalid individual p-values"
+}

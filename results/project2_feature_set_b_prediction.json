@@ -1,0 +1,39 @@
+{
+  "pipeline_source": "deterministic_reconstruction_from_frozen_spec",
+  "n_holdout": 101701,
+  "holdout_prevalence": 0.2557693631331059,
+  "validation": {
+    "average_precision": {
+      "mean": 0.5548660513038464,
+      "fold_sd": 0.005376745539512781
+    },
+    "roc_auc": {
+      "mean": 0.7699208610324417,
+      "fold_sd": 0.0035455012619313537
+    },
+    "log_loss": {
+      "mean": 0.4705504155972079,
+      "fold_sd": 0.00241925587352267
+    }
+  },
+  "holdout": {
+    "average_precision": 0.5582220831251578,
+    "roc_auc": 0.771061616212886,
+    "log_loss": 0.4704082820908733
+  },
+  "holdout_minus_validation": {
+    "average_precision": 0.0033560318213113893,
+    "roc_auc": 0.0011407551804443194,
+    "log_loss": -0.0001421335063345741
+  },
+  "split_seed": 226,
+  "split_ids_sha256": "18402dc1e0f7fbdd5ab55eb98c55eccfccc0960fa6df153cca7165850a82d992",
+  "analysis_fy": [
+    2001,
+    2010
+  ],
+  "n_development": 405870,
+  "development_charge_off_rate": 0.25511370635917907,
+  "python": "3.12.14",
+  "scikit_learn": "1.9.1"
+}

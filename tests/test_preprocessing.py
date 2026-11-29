@@ -6,9 +6,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import sparse
 from sklearn.model_selection import train_test_split
 
-from src import config, feature_sets, prepare_data, preprocessing
+from src import config, feature_sets, prediction_inference, prepare_data, preprocessing
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -146,6 +147,35 @@ def test_development_data_matches_manifest():
     assert len(dev) == manifest["stages"]["6_split"]["n_dev"]
     assert not set(config.LEAKAGE_COLUMNS + config.TIME_COLUMNS) & set(dev.columns)
     assert set(dev[config.TARGET].unique()) <= {0, 1}
+
+
+def test_inference_reuses_exact_development_fitted_set_b_encoding():
+    development = synthetic_rows(800)
+    evaluation = synthetic_rows(200, seed=1)
+    evaluation[["GrAppv", "SBA_Appv"]] *= 100
+    encoding = prediction_inference.InferenceEncoding.fit(development)
+
+    direct = preprocessing.build_preprocessor("B", model_family="linear")
+    development_x, _ = preprocessing.split_xy(development)
+    evaluation_x, outcome = preprocessing.split_xy(evaluation)
+    direct.fit(preprocessing.clean(development_x))
+    names = direct.get_feature_names_out().tolist()
+    references = prediction_inference.REFERENCE_LEVELS
+    excluded = {f"{name}_{value}" for name, value in references.items()}
+    assert set(references) == set(feature_sets.SET_B.categorical)
+    assert excluded.issubset(names)
+    keep = [i for i, name in enumerate(names) if name not in excluded]
+
+    matrix, target = encoding.design(evaluation)
+    expected = sparse.csr_matrix(direct.transform(preprocessing.clean(evaluation_x))[:, keep])
+    assert sparse.isspmatrix_csr(matrix)
+    assert encoding.terms == ["const", *(names[i] for i in keep)]
+    np.testing.assert_array_equal(matrix[:, 0].toarray().ravel(), np.ones(len(evaluation)))
+    np.testing.assert_allclose(matrix[:, 1:].toarray(), expected.toarray())
+    np.testing.assert_array_equal(target, outcome)
+    log_scales = direct.named_transformers_["lognum"].named_steps["standardscaler"].scale_
+    indices = [encoding.terms.index(name) for name in feature_sets.SET_B.log_numeric]
+    np.testing.assert_allclose(encoding.odds_ratio_multipliers[indices], np.log(2) / log_scales)
 
 
 def test_analysis_window_keeps_only_analysis_years():
