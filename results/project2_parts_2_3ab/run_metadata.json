@@ -1,0 +1,44 @@
+{
+  "seed": 226,
+  "analysis_fy": [
+    2001,
+    2010
+  ],
+  "development_rows": 405870,
+  "holdout_rows": 101701,
+  "development_charge_off_rate": 0.25511370635917907,
+  "holdout_charge_off_rate": 0.2557693631331059,
+  "raw_sha256": "0359128a0b7599e83e4c2e4dcdd781d9121a765237f98d9f0ec1ab3e7c522548",
+  "split_ids_sha256": "18402dc1e0f7fbdd5ab55eb98c55eccfccc0960fa6df153cca7165850a82d992",
+  "alpha": 0.05,
+  "inference_model": "unpenalized logistic regression",
+  "inference_specification_fixed_before_holdout": true,
+  "reference_levels": {
+    "NewExist": "existing",
+    "UrbanRural": "urban",
+    "guarantee_band": "0.75",
+    "RevLineCr": "N",
+    "LowDoc": "N",
+    "naics_sector_group": "44"
+  },
+  "common_sectors": [
+    "44",
+    "11",
+    "21",
+    "23",
+    "31",
+    "42",
+    "48",
+    "51",
+    "52",
+    "53",
+    "54",
+    "56",
+    "61",
+    "62",
+    "71",
+    "72",
+    "81"
+  ],
+  "pipeline_source": "cached_deterministic_reconstruction"
+}

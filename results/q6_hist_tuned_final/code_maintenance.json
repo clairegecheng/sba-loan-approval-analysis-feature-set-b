@@ -1,0 +1,22 @@
+{
+  "reason": "Remove retired optional-library experiment code and simplify CLI dispatch; no fitted model or policy changed",
+  "previous_source_archive": "local_archive/evaluate_four_model_cleanup",
+  "original_run_metadata_preserved": true,
+  "current_source_sha256": {
+    "src/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/config.py": "fd1ce892a5e3a9504065e8f461635f2b75cbe3b1f1680ed80460732c182182ea",
+    "src/evaluate.py": "80225fa8773ade46911748b0247e12cc603b36f41c92c3576eb13ee130d64b14",
+    "src/feature_sets.py": "d3a50ee70e84481d5c46b1386c44b5fcb78137999cde6519853ab561ae530be8",
+    "src/prepare_data.py": "9f6d803cef3cebd4dda8912fb5e8314ad4aa6cf3569aa47cb9e6abd401de8d9b",
+    "src/preprocessing.py": "ff86a4889683a30654042f2b51d989bb2ccf25bbbc3d1f17c56c3ca691d17a63"
+  },
+  "ranking_only_transition": {
+    "reason": "Use risk ranking without a recommended classification threshold",
+    "pipeline_sha256": "e80d66c3f23a9314d0c2de19e99e993c51dc0c8ed32a321ec706bf2c51bce215",
+    "fitted_pipeline_changed": false,
+    "validation_ranking_metrics_changed": false,
+    "historical_records": "Original cutoff diagnostics archived locally; original published versions remain in Git history. Original search specifications and source snapshot are historical records, not active policy.",
+    "active_prediction_helper": "predict_risk",
+    "active_prediction_policy": "prediction_policy.json"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "source_results": "results/project2_parts_2_3ab/inference_coefficients.csv",
+  "source_results_sha256": "e05b5ff31cb7ccd0c957b728f1a1c727e7d13deea80598ecd8cb8481c55071d2",
+  "code_sha256": "fec3618f2dad6ded59a95f4716a9f55fa48d048dfffccb2cf0933ef9abc480a8",
+  "alpha": 0.05,
+  "intercept_excluded": true,
+  "versions": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "scipy": "1.18.1"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "analysis_rows_sha256": "28fddc9bd34e2f4d5ca751b6c41199eabc13f500cdf90552432c1554a7e623a6",
+  "dev_sha256": "9db99a58e0fbe2912b2c0d1c181c5c2f316e884324dc4f05bb9d6f20a45ad521",
+  "pipeline_sha256": "a6f785f0d84468c5db8eb32a2eeea3675823efa65bc0ed0923de326e97e1fa95",
+  "primary_metric": "mean five-fold validation average precision",
+  "secondary_diagnostic": "precision and review share at pooled 70% recall",
+  "seed": 226,
+  "variants": {
+    "leaf10_sqrt": {
+      "min_samples_leaf": 10
+    },
+    "leaf20_sqrt": {
+      "min_samples_leaf": 20
+    },
+    "leaf5_quarter": {
+      "max_features": 0.25
+    },
+    "leaf10_quarter": {
+      "min_samples_leaf": 10,
+      "max_features": 0.25
+    },
+    "leaf5_balanced": {
+      "class_weight": "balanced"
+    },
+    "leaf10_balanced_subsample": {
+      "min_samples_leaf": 10,
+      "class_weight": "balanced_subsample"
+    }
+  },
+  "reference_parameters": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "class_weight": null,
+    "criterion": "gini",
+    "max_depth": null,
+    "max_features": "sqrt",
+    "max_leaf_nodes": null,
+    "max_samples": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 5,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "monotonic_cst": null,
+    "n_estimators": 100,
+    "n_jobs": 2,
+    "oob_score": false,
+    "random_state": 226,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "source_sha256": {
+    "src/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/config.py": "fd1ce892a5e3a9504065e8f461635f2b75cbe3b1f1680ed80460732c182182ea",
+    "src/evaluate.py": "03d9642063288f5b20d05f469f6f5baf135981183185ed48f545753a667861a4",
+    "src/feature_sets.py": "d3a50ee70e84481d5c46b1386c44b5fcb78137999cde6519853ab561ae530be8",
+    "src/improve_forest.py": "69f532e766f36de47d3a27e8e189422bc04a4495c027f1607e1ca911da79a561",
+    "src/prepare_data.py": "9f6d803cef3cebd4dda8912fb5e8314ad4aa6cf3569aa47cb9e6abd401de8d9b",
+    "src/preprocessing.py": "ff86a4889683a30654042f2b51d989bb2ccf25bbbc3d1f17c56c3ca691d17a63",
+    "src/review_policy.py": "9e05a33e9256aab637542ca8309c823a328347bb4f5787beb374473eb1e94f4a",
+    "src/threshold_analysis.py": "0975e237f8fbbb671506d2efc1a4c817bcc5ad8cb1dd94b36fcb6c46dd913aa9"
+  },
+  "caveat": "Additional search on existing development folds increases selection optimism"
+}

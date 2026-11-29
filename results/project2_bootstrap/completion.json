@@ -1,0 +1,18 @@
+{
+  "complete": true,
+  "replicates": 1000,
+  "n_coefficients": 35,
+  "successful_fits": 1000,
+  "failed_fits": 0,
+  "point_refit_max_difference_in_standard_se": 0.001269401037925505,
+  "standard_intervals_excluding_zero_nonintercept": 30,
+  "bootstrap_intervals_excluding_zero_nonintercept": 31,
+  "zero_exclusion_changed_terms": [
+    "naics_sector_group_72"
+  ],
+  "width_ratio_min": 0.9253182920363859,
+  "width_ratio_median": 0.9895184732552795,
+  "width_ratio_max": 1.0534029177032775,
+  "max_endpoint_change_first_half_to_full_as_fraction_of_width": 0.04459870399153467,
+  "elapsed_seconds": 82.16323295794427
+}

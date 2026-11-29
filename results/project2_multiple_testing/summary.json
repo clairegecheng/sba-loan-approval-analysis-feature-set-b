@@ -1,0 +1,17 @@
+{
+  "complete": true,
+  "alpha": 0.05,
+  "n_tests": 34,
+  "family": "All non-intercept development-data coefficient tests from Question 3(a)",
+  "bonferroni_raw_p_threshold": 0.0014705882352941176,
+  "unadjusted_rejections": 30,
+  "bonferroni_rejections": 27,
+  "bh_rejections": 30,
+  "no_longer_significant_bonferroni": [
+    "UrbanRural_unknown",
+    "naics_sector_group_71",
+    "naics_sector_group_other"
+  ],
+  "no_longer_significant_bh": [],
+  "caveat": "These adjustments do not correct earlier model selection or invalid individual p-values"
+}

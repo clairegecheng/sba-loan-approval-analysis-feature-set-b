@@ -1,0 +1,13 @@
+{
+  "purpose": "Historical development workload illustration only; no classification threshold is recommended",
+  "candidate": "B_hist_regularized",
+  "evaluation": "Pooled out-of-fold development predictions; adaptive non-nested selection",
+  "illustrative_target_recall": 0.7,
+  "development_recall": 0.7000086920409878,
+  "development_precision": 0.43832509872459313,
+  "development_review_share": 0.4074186315815409,
+  "development_repaid_share_among_flagged": 0.5616749012754069,
+  "operational_policy": false,
+  "classification_threshold_selected_for_use": false,
+  "source": "Archived pre-ranking-only review diagnostics; not part of the saved prediction policy"
+}

@@ -1,0 +1,13 @@
+{
+  "candidate": "B_hist_regularized",
+  "positive_class": 1,
+  "analysis_fy_min": 2001,
+  "analysis_fy_max": 2010,
+  "analysis_rows_sha256": "28fddc9bd34e2f4d5ca751b6c41199eabc13f500cdf90552432c1554a7e623a6",
+  "pipeline_sha256": "e80d66c3f23a9314d0c2de19e99e993c51dc0c8ed32a321ec706bf2c51bce215",
+  "prediction_mode": "risk_ranking",
+  "classification_threshold": null,
+  "action": "Rank loans by descending charge-off score for underwriting review",
+  "operating_policy": "Review volume requires bank capacity and error costs",
+  "evaluation_caveat": "Adaptive non-nested development search may increase selection optimism"
+}

@@ -1,0 +1,30 @@
+{
+  "pipeline_source": "cached_deterministic_reconstruction",
+  "pipeline_path": "results/project2_parts_2_3ab/final_pipeline_reconstructed.joblib",
+  "n_holdout": 101701,
+  "holdout_prevalence": 0.2557693631331059,
+  "validation": {
+    "average_precision": {
+      "mean": 0.5548660513038464,
+      "fold_sd": 0.0053767455395127
+    },
+    "roc_auc": {
+      "mean": 0.7699208610324417,
+      "fold_sd": 0.0035455012619313
+    },
+    "log_loss": {
+      "mean": 0.4705504155972079,
+      "fold_sd": 0.0024192558735226
+    }
+  },
+  "holdout": {
+    "average_precision": 0.5583831610611674,
+    "roc_auc": 0.7709772548651405,
+    "log_loss": 0.47042654917080506
+  },
+  "holdout_minus_validation": {
+    "average_precision": 0.003517109757321002,
+    "roc_auc": 0.001056393832698732,
+    "log_loss": -0.00012386642640282997
+  }
+}

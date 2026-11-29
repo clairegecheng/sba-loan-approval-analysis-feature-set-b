@@ -1,0 +1,101 @@
+{
+  "seed": 226,
+  "n_folds": 5,
+  "dev_sha256": "9db99a58e0fbe2912b2c0d1c181c5c2f316e884324dc4f05bb9d6f20a45ad521",
+  "feature_sets": {
+    "A": {
+      "name": "A",
+      "description": "Business characteristics only: industry, geography, size, age, franchise status.",
+      "numeric": [],
+      "log_numeric": [
+        "NoEmp",
+        "CreateJob",
+        "RetainedJob"
+      ],
+      "binary": [
+        "is_franchise"
+      ],
+      "categorical": [
+        "State",
+        "naics_sector",
+        "NewExist",
+        "UrbanRural"
+      ]
+    },
+    "B": {
+      "name": "B",
+      "description": "Business characteristics plus approval-time loan amount, guarantee, program flags and lender information.",
+      "numeric": [],
+      "log_numeric": [
+        "NoEmp",
+        "CreateJob",
+        "RetainedJob",
+        "GrAppv"
+      ],
+      "binary": [
+        "is_franchise",
+        "lender_in_state"
+      ],
+      "categorical": [
+        "State",
+        "naics_sector",
+        "NewExist",
+        "UrbanRural",
+        "guarantee_band",
+        "RevLineCr",
+        "LowDoc",
+        "BankState"
+      ]
+    }
+  },
+  "python": "3.12.16",
+  "sklearn": "1.9.1",
+  "pandas": "3.1.0",
+  "numpy": "2.5.4",
+  "candidate": "B_hist_regularized",
+  "n_dev": 405870,
+  "analysis_fy_min": 2001,
+  "analysis_fy_max": 2010,
+  "analysis_rows_sha256": "28fddc9bd34e2f4d5ca751b6c41199eabc13f500cdf90552432c1554a7e623a6",
+  "primary_metric": "mean validation average precision",
+  "initial_candidates": 52,
+  "additional_candidates": 18,
+  "total_candidates": 70,
+  "model_validation_fits": 350,
+  "baseline_validation_fits": 5,
+  "estimator_parameters": {
+    "categorical_features": null,
+    "class_weight": null,
+    "early_stopping": false,
+    "interaction_cst": null,
+    "l2_regularization": 10.0,
+    "learning_rate": 0.1,
+    "loss": "log_loss",
+    "max_bins": 255,
+    "max_depth": null,
+    "max_features": 1.0,
+    "max_iter": 200,
+    "max_leaf_nodes": 63,
+    "min_samples_leaf": 100,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "random_state": 226,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "selection_caveat": "Adaptive non-nested development search may increase selection optimism",
+  "source_sha256": {
+    "src/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/config.py": "fd1ce892a5e3a9504065e8f461635f2b75cbe3b1f1680ed80460732c182182ea",
+    "src/evaluate.py": "f95001b732ff78930a96e3d7d140a26ac3624fabb703bbec1daef01683c76089",
+    "src/feature_sets.py": "d3a50ee70e84481d5c46b1386c44b5fcb78137999cde6519853ab561ae530be8",
+    "src/prepare_data.py": "9f6d803cef3cebd4dda8912fb5e8314ad4aa6cf3569aa47cb9e6abd401de8d9b",
+    "src/preprocessing.py": "ff86a4889683a30654042f2b51d989bb2ccf25bbbc3d1f17c56c3ca691d17a63"
+  },
+  "prediction_mode": "risk_ranking",
+  "classification_threshold": null,
+  "source_provenance_note": "Original fitted-run hashes and search metadata retained; ranking-only interface changes are documented in code_maintenance.json."
+}

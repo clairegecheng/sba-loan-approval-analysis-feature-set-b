@@ -1,0 +1,98 @@
+{
+  "created": "2026-10-25",
+  "raw_file": "SBAnational.csv",
+  "raw_sha256": "0359128a0b7599e83e4c2e4dcdd781d9121a765237f98d9f0ec1ab3e7c522548",
+  "output_sha256": {
+    "dev.parquet": "9db99a58e0fbe2912b2c0d1c181c5c2f316e884324dc4f05bb9d6f20a45ad521",
+    "holdout.parquet": "a07df49b0c49a4433ceb670f835f9b537c81959da5df172f9f0077e09ae63744",
+    "split_ids.csv": "18402dc1e0f7fbdd5ab55eb98c55eccfccc0960fa6df153cca7165850a82d992"
+  },
+  "stages": {
+    "0_raw": {
+      "rows": 899164,
+      "columns": 27
+    },
+    "1_parse_types": {
+      "rows": 899164,
+      "approval_fy_values_with_nonnumeric_suffix": 18
+    },
+    "2_outcome": {
+      "raw_label_counts": {
+        "PIF": 739609,
+        "CHGOFF": 157558,
+        "<missing>": 1997
+      },
+      "rows_before": 899164,
+      "rows_dropped_missing_outcome": 1997,
+      "rows_after": 897167,
+      "default_rate": 0.1756
+    },
+    "3_sample_window": {
+      "window": [
+        1989,
+        2010
+      ],
+      "rows_before": 897167,
+      "rows_dropped_before_window": 14634,
+      "rows_dropped_after_window": 21308,
+      "rows_after": 861225,
+      "default_rate": 0.1733
+    },
+    "4_duplicates": {
+      "rows_before": 861225,
+      "exact_duplicate_rows_removed": 0,
+      "repeated_loan_ids_removed": 0,
+      "near_duplicate_rows_kept": 148,
+      "near_duplicate_groups_kept": 67,
+      "rows_after": 861225
+    },
+    "5_excluded_columns": {
+      "leakage_columns_dropped": [
+        "ChgOffDate",
+        "ChgOffPrinGr",
+        "BalanceGross",
+        "DisbursementDate",
+        "DisbursementGross"
+      ],
+      "time_columns_dropped": [
+        "ApprovalDate"
+      ],
+      "columns_remaining": [
+        "LoanNr_ChkDgt",
+        "Name",
+        "City",
+        "State",
+        "Zip",
+        "Bank",
+        "BankState",
+        "NAICS",
+        "ApprovalFY",
+        "Term",
+        "NoEmp",
+        "NewExist",
+        "CreateJob",
+        "RetainedJob",
+        "FranchiseCode",
+        "UrbanRural",
+        "RevLineCr",
+        "LowDoc",
+        "GrAppv",
+        "SBA_Appv",
+        "default"
+      ]
+    },
+    "6_split": {
+      "seed": 226,
+      "holdout_fraction": 0.2,
+      "n_total": 861225,
+      "n_dev": 688980,
+      "n_holdout": 172245
+    }
+  },
+  "versions": {
+    "python": "3.12.14",
+    "pandas": "3.1.0",
+    "numpy": "2.5.4",
+    "scikit-learn": "1.9.1"
+  }
+}

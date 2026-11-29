@@ -1,0 +1,61 @@
+{
+  "n_dev": 405870,
+  "default_rate_dev": 0.2551,
+  "strongest_covariates": [
+    {
+      "covariate": "Term",
+      "cv_auc": 0.908
+    },
+    {
+      "covariate": "SBA_Appv",
+      "cv_auc": 0.631
+    },
+    {
+      "covariate": "BankState",
+      "cv_auc": 0.63
+    },
+    {
+      "covariate": "GrAppv",
+      "cv_auc": 0.621
+    },
+    {
+      "covariate": "lender_in_state",
+      "cv_auc": 0.608
+    }
+  ],
+  "weakest_covariates": [
+    {
+      "covariate": "UrbanRural",
+      "cv_auc": 0.527
+    },
+    {
+      "covariate": "LowDoc",
+      "cv_auc": 0.519
+    },
+    {
+      "covariate": "is_franchise",
+      "cv_auc": 0.506
+    },
+    {
+      "covariate": "NewExist",
+      "cv_auc": 0.503
+    }
+  ],
+  "top_spearman_pairs": {
+    "GrAppv~SBA_Appv": 0.988,
+    "SBA_Appv~sba_guarantee_ratio": 0.543,
+    "Term~SBA_Appv": 0.484,
+    "NoEmp~RetainedJob": 0.467
+  },
+  "top_cramer_pairs": {
+    "BankState~lender_in_state": 0.621,
+    "State~BankState": 0.568,
+    "RevLineCr~guarantee_band": 0.462,
+    "LowDoc~guarantee_band": 0.393
+  },
+  "default_rate_by_year_range": [
+    0.019,
+    0.427
+  ],
+  "peak_default_year": 2007
+}

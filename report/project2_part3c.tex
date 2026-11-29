@@ -1,0 +1,111 @@
+% Standalone continuation for Project Part 2, Questions 3(c)-(e).
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{titlesec}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{1em}{}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0pt}
+\setlength{\tabcolsep}{6pt}
+
+\begin{document}
+\title{MS\&E 226: Fundamentals of Data Science\\
+Project Part 2: Inference and Causality}
+\author{Ge Cheng, Jazia Mekouar, Jessy Song}
+\date{}
+\maketitle
+
+\setcounter{section}{2}
+\section{Inference}
+
+The following analysis uses the 405,870 development loans approved in
+FY 2001--2010. We examine uncertainty in the logistic model's estimated
+relationships with charge-off, meaning a loan the lender records as a loss.
+Each relationship accounts for the other characteristics included in the model.
+
+\textbf{(c) Bootstrap confidence intervals.}
+The bootstrap checks how much our estimates change when the sample changes.
+We drew 1,000 samples of 405,870 development loans with replacement, so a loan
+could appear several times or not at all (seed 226 for reproducibility).
+We refitted the same logistic model each time, keeping its predictors,
+transformations, and reference categories fixed. All fits converged.
+For each of the 35 coefficients, including the intercept, the middle 95\%
+of bootstrap estimates gives its percentile confidence interval.
+Odds compare the chance of charge-off with the chance of repayment; an odds
+ratio of 0.5 means half the odds, not necessarily half the probability.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Standard and bootstrap 95\% confidence intervals for selected odds ratios.
+An odds ratio of one means no adjusted association; values below one indicate
+lower charge-off odds and values above one indicate higher odds.}
+\label{tab:bootstrap-inference}
+\begin{tabular}{lrr}
+\hline
+Adjusted relationship & Standard interval & Bootstrap interval \\
+\hline
+Loan amount approximately doubles & (0.897, 0.908) & (0.898, 0.908) \\
+Same-state vs. out-of-state lender & (0.488, 0.505) & (0.487, 0.505) \\
+85\% vs. 75\% guarantee & (1.710, 1.829) & (1.709, 1.826) \\
+100\% vs. 75\% guarantee & (0.155, 0.182) & (0.155, 0.182) \\
+Revolving credit: yes vs. no & (0.619, 0.645) & (0.619, 0.644) \\
+Low-documentation program: yes vs. no & (0.558, 0.607) & (0.558, 0.607) \\
+\hline
+\end{tabular}
+\end{table}
+
+Interval widths differ by less than 8\%, and the main findings in 3(a) remain
+unchanged. For example, both methods place same-state lending at roughly half
+the charge-off odds of out-of-state lending, after accounting for the other
+included predictors. Excluding the intercept, 30 standard and 31 bootstrap
+odds-ratio intervals exclude one. The only change is accommodation/food
+services relative to retail trade: its odds-ratio interval moves from
+$(0.94423,1.00016)$ to $(0.94329,0.99909)$. Both upper endpoints are very close
+to one, so this change in significance is weak evidence and sensitive to the
+finite number of bootstrap draws. Intervals for every coefficient are saved in
+\texttt{coefficient\_intervals.csv}.
+
+We would report bootstrap intervals to the stakeholder, with standard intervals
+as a check. They use the variation observed across resampled loans rather than
+requiring symmetric, normal-approximation intervals. This does not make them
+automatically more accurate: both methods assume independent loans and omit
+uncertainty from our earlier model choices.
+
+\textbf{(d) Multiple hypothesis testing.}
+Testing many relationships creates more opportunities to declare an association
+that is not present. We therefore adjusted the development $p$-values from 3(a)
+as one family of 34 predictor tests, excluding the intercept. Without adjustment,
+30 are significant at 5\%. Bonferroni divides the significance threshold by 34,
+requiring $p<0.05/34\approx0.00147$, and retains 27. Unknown urban/rural status,
+arts/entertainment, and the pooled rare-industry category lose significance.
+Benjamini--Hochberg retains all 30 at a 5\% false discovery rate.
+The main loan, lender, and program findings remain significant under both.
+
+For the stakeholder, we would use Bonferroni because we want to limit the chance
+of reporting even one false positive across these relationships. If the individual
+$p$-values are valid, that chance is at most 5\%, even when tests are dependent.
+Benjamini--Hochberg is less restrictive: under its assumptions, it limits the
+expected share of false positives among the findings declared significant.
+Neither correction tells us whether an association is large enough to matter
+for underwriting, establishes causality, or addresses earlier model selection.
+
+\textbf{(e) Post-selection inference.}
+Our development data helped determine which relationships to investigate and
+were then reused to estimate those relationships. In Part 1, we examined how
+loan amount, lender location, guarantee bands, and other characteristics relate
+to charge-off; those findings informed our inference specification and focus.
+The usual $p$-values and confidence intervals treat these choices as if they
+had been made before seeing the data. Ignoring this selection can make the
+evidence look stronger than it is.
+
+The bootstrap repeats fitting the selected model, not the earlier selection
+process. Similarly, the corrections in 3(d) adjust tests within that model,
+not the decision to choose it. Neither removes this problem. Fixing the
+specification before examining the holdout makes 3(b) a more independent check
+of the selected relationships. We therefore treat the development findings as
+exploratory and do not revise hypotheses after seeing holdout results.
+
+\end{document}
